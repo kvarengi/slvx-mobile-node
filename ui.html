@@ -90,6 +90,11 @@
     .seg.on { background: var(--amber); color: var(--bg); }
     .seg.tog.on { background: transparent; color: var(--gold); box-shadow: inset 0 -2px 0 var(--gold); }
 
+    /* ---------- workspace (portrait: vertical, landscape: horizontal cockpit) ---------- */
+    .workspace {
+      flex: 1; min-height: 0; display: flex; flex-direction: column;
+    }
+
     /* ---------- hero chart stage ---------- */
     .stage {
       flex: 1; min-height: 0; position: relative;
@@ -162,10 +167,74 @@
       display: flex; flex-direction: column; justify-content: center; gap: 2px;
       min-width: 0;
     }
+    .gcell.clickable { cursor: pointer; }
+    .gcell.clickable:hover { background: var(--hover); }
     .gcell:last-child { border-right: 0; }
     .gcell .k { font: 7px var(--px); color: var(--muted); letter-spacing: .06em; display: flex; align-items: center; gap: 4px; }
     .gcell .k canvas { width: 10px; height: 10px; image-rendering: pixelated; }
     .gcell .v { font-size: 12px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    /* ---------- onboarding & wallet modal ---------- */
+    .modal-bg {
+      position: fixed; inset: 0; z-index: 50; display: none;
+      background: rgba(4, 5, 4, 0.88); align-items: center; justify-content: center;
+      padding: 12px;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 390px; max-height: 92dvh; overflow-y: auto;
+      background: var(--panel); border: 2px solid var(--brass);
+      display: flex; flex-direction: column;
+    }
+    .modal-h {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 12px; background: var(--brass); color: var(--bg);
+      font: 700 10px var(--px); letter-spacing: .06em;
+    }
+    .modal-x {
+      background: var(--bg); color: var(--gold); border: 0;
+      font: 700 10px var(--px); padding: 4px 8px; cursor: pointer;
+    }
+    .modal-b { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+    .fld { display: flex; flex-direction: column; gap: 4px; }
+    .fld label { font: 8px var(--px); color: var(--brass); letter-spacing: .07em; }
+    .fld input {
+      width: 100%; padding: 9px 10px; background: var(--bg); color: var(--text);
+      border: 1px solid var(--line); font: 12px var(--mono); outline: none;
+    }
+    .fld input:focus { border-color: var(--gold); }
+    .addr-box {
+      padding: 8px 10px; background: var(--bg); border: 1px solid var(--line);
+      font-size: 11px; word-break: break-all; color: var(--gold);
+    }
+    .m-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .m-btn {
+      padding: 10px 8px; border: 1px solid var(--brass); background: var(--bg);
+      color: var(--text); font: 700 9px var(--px); letter-spacing: .05em; cursor: pointer;
+    }
+    .m-btn.pri { background: var(--pepe); color: var(--bg); border-color: var(--pepe); }
+    .m-btn.gold-b { background: var(--gold); color: var(--bg); border-color: var(--gold); }
+    .m-note { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .m-err { font-size: 11px; color: var(--down); display: none; }
+
+    /* ---------- LANDSCAPE MOBILE LAYOUT ---------- */
+    @media (orientation: landscape) and (max-height: 540px) {
+      header { height: 36px; }
+      .brand canvas { width: 22px; height: 22px; }
+      .tk.big .v { font-size: 14px; }
+      .bar { height: 28px; }
+      .seg { padding: 0 8px; font-size: 10px; }
+      .workspace { flex-direction: row; }
+      .stage { border-right: 2px solid var(--brass); }
+      #nav { height: 30px; }
+      .deck { width: 212px; border-top: 0; justify-content: space-between; overflow-y: auto; }
+      .aim-row { flex-direction: column; height: auto; border-bottom: 1px solid var(--line); }
+      .aim-read { padding: 8px 10px; justify-content: space-between; }
+      .abtn { border-left: 0; border-top: 1px solid var(--line); padding: 9px 10px; text-align: center; }
+      .gauges { grid-template-columns: 1fr; height: auto; }
+      .gcell { border-right: 0; border-bottom: 1px solid var(--line); padding: 7px 10px; }
+      .hint { display: none; }
+    }
 
     @media (max-width: 420px) {
       .tk.opt { display: none; }
@@ -199,39 +268,82 @@
     <div class="grp" id="unitGroup"></div>
   </div>
 
-  <section class="stage" id="stage">
-    <canvas id="chart"></canvas>
-    <div class="legend" id="legend"></div>
-    <div class="hint" id="hint">ТЯНИ СТРЕЛКУ ПАЛЬЦЕМ · ЩЕПОТКА = ЗУМ</div>
-    <button class="golive" id="btnLive">LIVE →</button>
-    <canvas id="nav"></canvas>
-  </section>
+  <div class="workspace">
+    <section class="stage" id="stage">
+      <canvas id="chart"></canvas>
+      <div class="legend" id="legend"></div>
+      <div class="hint" id="hint">ТЯНИ СТРЕЛКУ ПАЛЬЦЕМ · ЩЕПОТКА = ЗУМ</div>
+      <button class="golive" id="btnLive">LIVE →</button>
+      <canvas id="nav"></canvas>
+    </section>
 
-  <section class="deck">
-    <div class="aim-row">
-      <div class="aim-read">
-        <span class="ang" id="angVal">+12°</span>
-        <span class="sub" id="pctVal">+1.33%</span>
+    <section class="deck">
+      <div class="aim-row">
+        <div class="aim-read">
+          <span class="ang" id="angVal">+12°</span>
+          <span class="sub" id="pctVal">+1.33%</span>
+        </div>
+        <button class="abtn" id="btnZero">0°</button>
+        <button class="abtn on" id="btnAuto">AUTO: ON</button>
+        <button class="abtn gold-b" id="btnAct">SYNC</button>
       </div>
-      <button class="abtn" id="btnZero">0°</button>
-      <button class="abtn on" id="btnAuto">AUTO: ON</button>
-      <button class="abtn gold-b" id="btnAct">SYNC</button>
+      <div class="gauges">
+        <div class="gcell">
+          <span class="k">Φ_SL / NASH</span>
+          <span class="v"><span class="up" id="gPhi">—</span> <span class="muted">/</span> <span class="gold" id="gNash">—</span></span>
+        </div>
+        <div class="gcell">
+          <span class="k">KEEPER</span>
+          <span class="v" id="gKeeper">—</span>
+        </div>
+        <div class="gcell clickable" id="btnWallet" title="Открыть логин и пополнение кошелька">
+          <span class="k"><canvas id="coinIc" width="8" height="8"></canvas><span id="gLogin">WALLET</span></span>
+          <span class="v gold" id="gVault">—</span>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ONBOARDING & WALLET TOP-UP MODAL -->
+  <div class="modal-bg" id="onboardModal">
+    <div class="modal">
+      <div class="modal-h">
+        <span>SLVX :: LOGIN & WALLET</span>
+        <button class="modal-x" id="btnCloseModal">✕</button>
+      </div>
+      <div class="modal-b">
+        <div class="m-note">
+          1) Придумай <b>логин</b> узла (хранится локально на твоём телефоне).<br />
+          2) Вставь свой <b>Arbitrum One</b> кошелёк или оставь пустым — узел создаст адрес.
+        </div>
+        <div class="fld">
+          <label for="inLogin">ЛОГИН УЗЛА</label>
+          <input id="inLogin" type="text" placeholder="@pepe_duke" autocomplete="username" />
+        </div>
+        <div class="fld">
+          <label for="inWallet">ARBITRUM ONE АДРЕС (ОПЦИОНАЛЬНО)</label>
+          <input id="inWallet" type="text" placeholder="0x... (оставь пустым для авто)" />
+        </div>
+        <div class="m-err" id="mErr"></div>
+        <button class="m-btn pri" id="btnSaveProfile">ВОЙТИ / СОЗДАТЬ УЗЕЛ</button>
+
+        <div id="walletBlock" style="display:none; border-top: 1px solid var(--line); padding-top: 10px; flex-direction: column; gap: 8px;">
+          <div class="fld">
+            <label>ПОПОЛНЕНИЕ (СЕТЬ ARBITRUM ONE)</label>
+            <div class="addr-box" id="outAddr">—</div>
+          </div>
+          <div class="m-note">
+            Отправь <b>~0.001 ETH</b> (Arbitrum One) для газа или <b>SLVX</b> на этот адрес.<br />
+            Ончейн-баланс: <b class="gold" id="outEth">0.0000 ETH</b> · <b class="up" id="outSlvx">0.00 SLVX</b>
+          </div>
+          <div class="m-row">
+            <button class="m-btn gold-b" id="btnCopyAddr">COPY ADDRESS</button>
+            <button class="m-btn" id="btnCheckBal">CHECK BALANCE</button>
+          </div>
+        </div>
+      </div>
     </div>
-    <div class="gauges">
-      <div class="gcell">
-        <span class="k">Φ_SL / NASH</span>
-        <span class="v"><span class="up" id="gPhi">—</span> <span class="muted">/</span> <span class="gold" id="gNash">—</span></span>
-      </div>
-      <div class="gcell">
-        <span class="k">KEEPER</span>
-        <span class="v" id="gKeeper">—</span>
-      </div>
-      <div class="gcell">
-        <span class="k"><canvas id="coinIc" width="8" height="8"></canvas>VAULT</span>
-        <span class="v gold" id="gVault">—</span>
-      </div>
-    </div>
-  </section>
+  </div>
 
   <div id="tradePop"></div>
 
@@ -247,7 +359,7 @@ const MONO = '"JetBrains Mono", ui-monospace, Menlo, monospace';
 const PX = '"Silkscreen", ui-monospace, monospace';
 const TFS = [['TICK', 0], ['1m', 60], ['5m', 300], ['15m', 900], ['1H', 3600], ['4H', 14400], ['1D', 86400]];
 const UNITS = { u: { sym: 'µΞ', k: () => 1e6 }, usd: { sym: '$', k: () => S.rates.eth_usd }, rub: { sym: '₽', k: () => S.rates.eth_rub } };
-const AXIS_W = 64, TIME_H = 22, RIGHT_PAD = 16;
+const AXIS_W = 64, TIME_H = 22, RIGHT_PAD = 4;
 
 const S = {
   raw: [], bars: [],
@@ -567,24 +679,21 @@ function drawChart() {
   }
 
   // =========================================================================
-  // THE ONE INTERACTIVE ARROW — OVERLAID RIGHT ON THE LOG-SCALE CHART!
+  // THE ONE INTERACTIVE ARROW — STARTS AT LEFT EDGE, RIDES ABOVE THE CHART!
   // =========================================================================
   const last = bars[n - 1];
-  const ox = clamp(x(n - 1), 16, plotR - 46);
-  const oy = clamp(y(last.c), pTop + 16, pBot - 16);
-  const len = clamp(Math.min(plotR - ox - 18, 128), 64, 132);
+  const ox = 18;
+  const oy = pTop + 44;
+  const len = clamp(plotR * 0.42, 100, 220);
   const rad = (-clamp(S.angleDeg, -45, 45) * Math.PI) / 180;
-  const tx = ox + Math.cos(rad) * len;
-  const ty = clamp(oy + Math.sin(rad) * len, pTop + 8, pBot - 8);
+  const tx = clamp(ox + Math.cos(rad) * len, ox + 40, plotR - 18);
+  const ty = clamp(oy + Math.sin(rad) * len, pTop + 10, plotB - 18);
   const aCol = S.angleDeg > 1 ? C.pepe : S.angleDeg < -1 ? C.down : C.gold;
 
-  // Subtle forecast zone guide arc
+  // Subtle brass scale arc from left origin
   ctx.strokeStyle = C.line; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
   ctx.beginPath(); ctx.arc(ox, oy, len, -Math.PI / 4, Math.PI / 4); ctx.stroke();
-  // Target horizontal dashed line to Y-axis
-  ctx.strokeStyle = aCol; ctx.globalAlpha = 0.45;
-  ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(plotR, ty); ctx.stroke();
-  ctx.globalAlpha = 1; ctx.setLineDash([]);
+  ctx.setLineDash([]);
 
   // Crisp Bloomberg/McKinsey bold vector arrow
   const head = 17;
@@ -596,28 +705,26 @@ function drawChart() {
   ctx.fillStyle = aCol;
   ctx.beginPath(); ctx.moveTo(tx, ty); ctx.lineTo(hx + nx, hy + ny); ctx.lineTo(hx - nx, hy - ny); ctx.closePath(); ctx.fill();
 
-  // Steampunk brass pivot at last candle + thumb grab ring around tip
-  ctx.fillStyle = C.brass; ctx.fillRect(Math.round(ox - 4), Math.round(oy - 4), 8, 8);
+  // Steampunk brass pivot on left edge + thumb grab square around tip
+  ctx.fillStyle = C.brass; ctx.fillRect(Math.round(ox - 5), Math.round(oy - 5), 10, 10);
   ctx.fillStyle = C.bg; ctx.fillRect(Math.round(ox - 2), Math.round(oy - 2), 4, 4);
-
-  // Thumb touch handle (brass square frame around arrow tip)
   ctx.strokeStyle = C.gold; ctx.lineWidth = 2;
   ctx.strokeRect(Math.round(tx - 12), Math.round(ty - 12), 24, 24);
-  S.arrowHandle = { ox, oy, tx, ty, r: 44 }; // generous 44px touch radius!
+  S.arrowHandle = { ox, oy, tx, ty, r: 46 }; // generous 46px finger hit radius!
 
   // Forecast label right next to tip
   const fPct = (S.angleDeg / 45) * 5;
   const lbl = `${S.angleDeg > 0 ? '+' : ''}${S.angleDeg.toFixed(0)}° (${fPct > 0 ? '+' : ''}${fPct.toFixed(1)}%)`;
   ctx.font = '700 10px ' + MONO;
   const lw = ctx.measureText(lbl).width + 10;
-  const lx = clamp(tx - lw / 2, 6, plotR - lw - 6);
-  const lyLab = ty < pTop + 34 ? ty + 18 : ty - 28;
+  const lx = clamp(tx + 14, 6, plotR - lw - 6);
+  const lyLab = clamp(ty - 8, pTop + 4, plotB - 20);
   ctx.fillStyle = aCol; ctx.fillRect(lx, lyLab, lw, 16);
   ctx.fillStyle = C.bg; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText(lbl, lx + 5, lyLab + 8.5);
   ctx.restore();
 
-  // Last price dashed line + axis tags
+  // Last price dashed line + axis tag
   const lastCol = last.c >= last.o ? C.pepe : C.down;
   const ly = Math.round(y(last.c)) + 0.5;
   if (ly > 0 && ly < plotB) {
@@ -625,8 +732,6 @@ function drawChart() {
     ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(plotR, ly); ctx.stroke(); ctx.setLineDash([]);
     axisTag(ctx, plotR + 1, ly, AXIS_W - 1, fmtP(last.c), lastCol, C.bg);
   }
-  // Arrow target price tag on Y-axis
-  if (Math.abs(ty - ly) > 18) axisTag(ctx, plotR + 1, ty, AXIS_W - 1, fmtP(yInv(ty)), aCol, C.bg);
 }
 
 /* ---------------- Navigator Minimap ---------------- */
@@ -694,7 +799,20 @@ function renderPanels() {
   $('#gNash').textContent = (sig.nash || 0).toFixed(2);
   $('#gKeeper').textContent = kp.is_you ? '★ YOU' : (kp.name || 'ARB-ONE');
   $('#gKeeper').className = 'v ' + (kp.is_you ? 'up' : 'gold');
-  $('#gVault').textContent = `${(u.deposit || 0).toFixed(0)} (${(u.pnl >= 0 ? '+' : '') + (u.pnl || 0).toFixed(1)})`;
+  $('#gLogin').textContent = u.login && u.login !== 'GUEST' ? u.login : 'WALLET';
+  $('#gVault').textContent = u.onchain_eth > 0 ? `${u.onchain_eth.toFixed(4)} Ξ` : `${(u.deposit || 0).toFixed(0)} SLVX`;
+
+  // Sync onboarding modal fields
+  if (u.wallet) {
+    $('#walletBlock').style.display = 'flex';
+    $('#outAddr').textContent = u.wallet;
+    $('#outEth').textContent = (u.onchain_eth || 0).toFixed(5) + ' ETH';
+    $('#outSlvx').textContent = (u.onchain_slvx || 0).toFixed(2) + ' SLVX';
+  }
+  if (!S.modalShownOnce && u.onboarded === false) {
+    S.modalShownOnce = true;
+    $('#onboardModal').classList.add('open');
+  }
 }
 
 function sendAim(angleDeg, autoRepeat, mode) {
@@ -875,6 +993,37 @@ function buildToolbar() {
   $('#btnMode').onclick = () => sendAim(null, null, S.mode === 'onchain' ? 'sim' : 'onchain');
   $('#btnAct').onclick = async () => {
     try { ingest(await api(S.mode === 'sim' ? '/api/step' : '/api/sync', 'POST', {})); } catch (_) {}
+  };
+  $('#btnWallet').onclick = () => {
+    const u = (S.data && S.data.you) || {};
+    if (u.login && u.login !== 'GUEST') $('#inLogin').value = u.login;
+    if (u.wallet) $('#inWallet').value = u.wallet;
+    $('#onboardModal').classList.add('open');
+  };
+  $('#btnCloseModal').onclick = () => $('#onboardModal').classList.remove('open');
+  $('#btnSaveProfile').onclick = async () => {
+    const err = $('#mErr'); err.style.display = 'none';
+    try {
+      const st = await api('/api/profile', 'POST', { login: $('#inLogin').value, wallet: $('#inWallet').value });
+      ingest(st);
+      $('#btnSaveProfile').textContent = 'СОХРАНЕНО ✓';
+      setTimeout(() => { $('#btnSaveProfile').textContent = 'ВОЙТИ / СОЗДАТЬ УЗЕЛ'; }, 1200);
+    } catch (e) {
+      err.textContent = e.message || 'Ошибка профиля'; err.style.display = 'block';
+    }
+  };
+  $('#btnCopyAddr').onclick = async () => {
+    const addr = $('#outAddr').textContent;
+    if (addr && addr.startsWith('0x') && navigator.clipboard) {
+      await navigator.clipboard.writeText(addr);
+      $('#btnCopyAddr').textContent = 'COPIED ✓';
+      setTimeout(() => { $('#btnCopyAddr').textContent = 'COPY ADDRESS'; }, 1200);
+    }
+  };
+  $('#btnCheckBal').onclick = async () => {
+    $('#btnCheckBal').textContent = 'CHECKING...';
+    try { ingest(await api('/api/sync', 'POST', {})); } catch (_) {}
+    $('#btnCheckBal').textContent = 'CHECK BALANCE';
   };
   syncButtons();
 }

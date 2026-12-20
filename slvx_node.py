@@ -31,12 +31,14 @@ STATE_FILE = NODE_DIR / "node_state.json"
 UI_FILE = NODE_DIR / "ui.html"
 
 POOL_ADDRESS = "0x5E2dC7B0f51871024D419d00BB8c2CFc512a1f10"
+TOKEN_ADDRESS = "0x4B534D7ad1a29d3B0e9B6327Be8D48dCf74643Fb"
 RPC_URLS = [
     "https://arb1.arbitrum.io/rpc",
     "https://arbitrum-one-rpc.publicnode.com",
 ]
 SEL_RESERVE_SLVX = "0xba511f2d"
 SEL_RESERVE_ETH = "0x100af203"
+SEL_BALANCE_OF = "0x70a08231"
 ARB_BLOCK_MS = 250
 
 
@@ -73,6 +75,28 @@ def _eth_call_uint256(to: str, selector: str) -> Optional[int]:
     return None
 
 
+def _eth_get_balance(address: str) -> Optional[float]:
+    res = _rpc_call("eth_getBalance", [address, "latest"])
+    if isinstance(res, str) and res.startswith("0x"):
+        try:
+            return int(res, 16) / 1e18
+        except Exception:
+            return None
+    return None
+
+
+def _erc20_balance(token: str, address: str) -> Optional[float]:
+    clean = address.lower().replace("0x", "").rjust(64, "0")
+    val = _eth_call_uint256(token, SEL_BALANCE_OF + clean)
+    return (val / 1e18) if val is not None else None
+
+
+def _gen_local_address(seed_str: str) -> str:
+    import hashlib
+    h = hashlib.sha256(seed_str.encode("utf-8")).hexdigest()[:40]
+    return "0x" + h
+
+
 class SLVXMobileNode:
     """Lightweight SLVX node serving real Arbitrum One candles + local keeper relay."""
 
@@ -98,6 +122,11 @@ class SLVXMobileNode:
         self.vault_slvx = 1000.0
         self.vault_pnl = 0.0
         self.vault_wins = 1
+        self.login = ""
+        self.wallet_address = ""
+        self.onchain_eth = 0.0
+        self.onchain_slvx = 0.0
+        self.onboarded = False
         self.sim_candles: List[Dict[str, Any]] = []
         self._init_sim_from_onchain()
         self._load_user_prefs()
@@ -191,6 +220,9 @@ class SLVXMobileNode:
             self.vault_slvx = float(d.get("vault_slvx", self.vault_slvx))
             self.vault_pnl = float(d.get("vault_pnl", self.vault_pnl))
             self.vault_wins = int(d.get("vault_wins", self.vault_wins))
+            self.login = str(d.get("login", ""))
+            self.wallet_address = str(d.get("wallet_address", ""))
+            self.onboarded = bool(d.get("onboarded", False))
         except Exception:
             pass
 
@@ -203,11 +235,41 @@ class SLVXMobileNode:
                     "vault_slvx": round(self.vault_slvx, 3),
                     "vault_pnl": round(self.vault_pnl, 3),
                     "vault_wins": self.vault_wins,
+                    "login": self.login,
+                    "wallet_address": self.wallet_address,
+                    "onboarded": self.onboarded,
                 }),
                 encoding="utf-8",
             )
         except Exception:
             pass
+
+    def setup_profile(self, login: str, wallet_address: str = "") -> Dict[str, Any]:
+        with self._lock:
+            clean_login = (login or "").strip()[:32] or "pepe_node"
+            clean_addr = (wallet_address or "").strip()
+            if clean_addr and (not clean_addr.startswith("0x") or len(clean_addr) != 42):
+                raise ValueError("Неверный Arbitrum адрес (нужен 0x + 40 символов)")
+            if not clean_addr:
+                clean_addr = self.wallet_address or _gen_local_address(f"{clean_login}:{time.time()}")
+            self.login = clean_login
+            self.wallet_address = clean_addr
+            self.onboarded = True
+            self._save_user_prefs()
+        self.refresh_wallet_balance()
+        return self.get_state()
+
+    def refresh_wallet_balance(self) -> None:
+        addr = self.wallet_address
+        if not addr:
+            return
+        eth = _eth_get_balance(addr)
+        slvx = _erc20_balance(TOKEN_ADDRESS, addr)
+        with self._lock:
+            if eth is not None:
+                self.onchain_eth = round(eth, 6)
+            if slvx is not None:
+                self.onchain_slvx = round(slvx, 4)
 
     def sync_rpc_once(self) -> bool:
         """Read live spot price directly from Arbitrum One SLVXPool reserves (read-only, 0 gas)."""
@@ -368,6 +430,11 @@ class SLVXMobileNode:
                     "is_you": self.keeper_is_you if self.mode == "sim" else False,
                 },
                 "you": {
+                    "login": self.login or "GUEST",
+                    "wallet": self.wallet_address,
+                    "onboarded": self.onboarded,
+                    "onchain_eth": self.onchain_eth,
+                    "onchain_slvx": self.onchain_slvx,
                     "angle_deg": round(self.user_angle_deg, 1),
                     "forecast_pct": angle_to_pct(self.user_angle_deg),
                     "auto_repeat": self.auto_repeat,
@@ -420,7 +487,10 @@ def make_handler(node: SLVXMobileNode):
                     self._json(node.step_sim())
                 elif path == "/api/sync":
                     node.sync_rpc_once()
+                    node.refresh_wallet_balance()
                     self._json(node.get_state())
+                elif path == "/api/profile":
+                    self._json(node.setup_profile(body.get("login", ""), body.get("wallet", "")))
                 else:
                     self._json({"ok": False, "error": "not found"}, HTTPStatus.NOT_FOUND)
             except Exception as exc:

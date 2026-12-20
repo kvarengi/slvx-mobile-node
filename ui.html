@@ -308,38 +308,34 @@
   <div class="modal-bg" id="onboardModal">
     <div class="modal">
       <div class="modal-h">
-        <span>SLVX :: LOGIN & WALLET</span>
+        <span>SLVX :: ВХОД И КОШЕЛЁК</span>
         <button class="modal-x" id="btnCloseModal">✕</button>
       </div>
       <div class="modal-b">
         <div class="m-note">
-          1) Придумай <b>логин</b> узла (хранится локально на твоём телефоне).<br />
-          2) Вставь свой <b>Arbitrum One</b> кошелёк или оставь пустым — узел создаст адрес.
+          Введи <b>почту или логин</b> — узел запомнит тебя и <b>автоматически создаст кошелёк Arbitrum One</b> локально на устройстве.
         </div>
         <div class="fld">
-          <label for="inLogin">ЛОГИН УЗЛА</label>
-          <input id="inLogin" type="text" placeholder="@pepe_duke" autocomplete="username" />
-        </div>
-        <div class="fld">
-          <label for="inWallet">ARBITRUM ONE АДРЕС (ОПЦИОНАЛЬНО)</label>
-          <input id="inWallet" type="text" placeholder="0x... (оставь пустым для авто)" />
+          <label for="inLogin">ПОЧТА / ЛОГИН</label>
+          <input id="inLogin" type="email" placeholder="you@mail.com" autocomplete="email" />
         </div>
         <div class="m-err" id="mErr"></div>
-        <button class="m-btn pri" id="btnSaveProfile">ВОЙТИ / СОЗДАТЬ УЗЕЛ</button>
+        <button class="m-btn pri" id="btnSaveProfile">ВОЙТИ И СОЗДАТЬ КОШЕЛЁК</button>
 
         <div id="walletBlock" style="display:none; border-top: 1px solid var(--line); padding-top: 10px; flex-direction: column; gap: 8px;">
           <div class="fld">
-            <label>ПОПОЛНЕНИЕ (СЕТЬ ARBITRUM ONE)</label>
+            <label>ТВОЙ КОШЕЛЁК (ARBITRUM ONE)</label>
             <div class="addr-box" id="outAddr">—</div>
           </div>
           <div class="m-note">
-            Отправь <b>~0.001 ETH</b> (Arbitrum One) для газа или <b>SLVX</b> на этот адрес.<br />
-            Ончейн-баланс: <b class="gold" id="outEth">0.0000 ETH</b> · <b class="up" id="outSlvx">0.00 SLVX</b>
+            Пополни на <b>~0.001 ETH</b> (Arbitrum One) для газа или <b>SLVX</b>.<br />
+            Баланс: <b class="gold" id="outEth">0.00000 ETH</b> · <b class="up" id="outSlvx">0.00 SLVX</b>
           </div>
           <div class="m-row">
             <button class="m-btn gold-b" id="btnCopyAddr">COPY ADDRESS</button>
             <button class="m-btn" id="btnCheckBal">CHECK BALANCE</button>
           </div>
+          <button class="m-btn pri" id="btnGoChart">ПЕРЕЙТИ К ГРАФИКУ →</button>
         </div>
       </div>
     </div>
@@ -476,7 +472,7 @@ function makeOfflineDemo() {
     ok: true, mode: 'sim', rpc_connected: false, round: 141, rates: { eth_usd: 1420, eth_rub: 122000 },
     signal: { spot: last.c, fair: last.fair, edge_bps: 50, phi_sl: 2.1, nash: 0.96 },
     keeper: { name: 'YOU', is_you: true },
-    you: { angle_deg: S.angleDeg, forecast_pct: 1.33, auto_repeat: true, deposit: 1000, pnl: 0, wins: 1 },
+    you: { login: localStorage.getItem('slvx.m.login') || 'GUEST', wallet: localStorage.getItem('slvx.m.wallet') || '', onboarded: !!localStorage.getItem('slvx.m.login'), onchain_eth: 0, onchain_slvx: 0, angle_deg: S.angleDeg, forecast_pct: 1.33, auto_repeat: true, deposit: 1000, pnl: 0, wins: 1 },
     candles,
   };
 }
@@ -997,17 +993,21 @@ function buildToolbar() {
   $('#btnWallet').onclick = () => {
     const u = (S.data && S.data.you) || {};
     if (u.login && u.login !== 'GUEST') $('#inLogin').value = u.login;
-    if (u.wallet) $('#inWallet').value = u.wallet;
     $('#onboardModal').classList.add('open');
   };
   $('#btnCloseModal').onclick = () => $('#onboardModal').classList.remove('open');
+  $('#btnGoChart').onclick = () => $('#onboardModal').classList.remove('open');
   $('#btnSaveProfile').onclick = async () => {
     const err = $('#mErr'); err.style.display = 'none';
+    const login = ($('#inLogin').value || '').trim();
+    if (!login) { err.textContent = 'Введи почту или логин'; err.style.display = 'block'; return; }
     try {
-      const st = await api('/api/profile', 'POST', { login: $('#inLogin').value, wallet: $('#inWallet').value });
+      const st = await api('/api/profile', 'POST', { login, wallet: '' });
+      localStorage.setItem('slvx.m.login', st.you.login);
+      if (st.you.wallet) localStorage.setItem('slvx.m.wallet', st.you.wallet);
       ingest(st);
-      $('#btnSaveProfile').textContent = 'СОХРАНЕНО ✓';
-      setTimeout(() => { $('#btnSaveProfile').textContent = 'ВОЙТИ / СОЗДАТЬ УЗЕЛ'; }, 1200);
+      $('#btnSaveProfile').textContent = 'КОШЕЛЁК СОЗДАН ✓';
+      setTimeout(() => { $('#btnSaveProfile').textContent = 'ОБНОВИТЬ ЛОГИН'; }, 1400);
     } catch (e) {
       err.textContent = e.message || 'Ошибка профиля'; err.style.display = 'block';
     }
@@ -1040,6 +1040,10 @@ paintPx($('#mascot'), MASCOT, null);
 paintPx($('#coinIc'), COIN, null);
 $('#favicon').href = spriteURL(MASCOT, C.brass, 4);
 buildToolbar();
+if (!localStorage.getItem('slvx.m.login')) {
+  S.modalShownOnce = true;
+  $('#onboardModal').classList.add('open');
+}
 new ResizeObserver(() => invalidate()).observe($('#stage'));
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(invalidate);
 poll();
